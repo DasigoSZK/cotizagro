@@ -15,7 +15,8 @@ export default {
     paths:{
         "rootDir": ROOT_DIR,
         "dataDir": path.join(ROOT_DIR, 'data'),
-        "srcDir": path.join(ROOT_DIR, 'src')
+        "srcDir": path.join(ROOT_DIR, 'src'),
+        "preciosPath": path.join(ROOT_DIR, 'data', 'precios.json')
     }
 }
 

@@ -1,6 +1,7 @@
 import config from './config.js';
-import {writeFile} from 'node:fs/promises';
+import {writeFile, rename} from 'node:fs/promises';
 import path from 'node:path';
+import {armarPrecios} from './calculos.js';
 
 // Función para obtener un JSON desde una URL
 export async function obtenerJSON(url) {
@@ -19,45 +20,62 @@ export async function obtenerJSON(url) {
     return data;
 }
 
-// Función para guardar un objeto JSON en un archivo
-async function guardarJSON(data, nombreArchivo) {
 
-    // Construye la ruta absoluta donde se guardará el archivo JSON
-    const absFilePath = path.join(config.paths.dataDir, nombreArchivo);
-    // Parsea el objeto data a formato JSON con indentación de 2 espacios
-    const jsonData = JSON.stringify(data, null, 2);
 
-    try{
-        await writeFile(absFilePath, jsonData, 'utf8');
-        console.log(`Archivo JSON guardado en: ${absFilePath}`);
-    }catch(error){
-        throw new Error(`Error al guardar el archivo JSON`, {cause: error});
-    }
+// Función para pedir datos a los endpoints y escribir "precios.json"
+async function recolectarPrecios(){
 
+    // 1. Pedir datos a los 4 endpoints y guardar los "data" en un objeto
+    let dataCrudo = await Promise.all(
+
+        Object.entries(config.urls).map(async ([clave, valor])=>{
+            const res = await obtenerJSON(valor);
+
+            // Validar la forma de la respuesta antes de usarla
+            if (!Array.isArray(res.data)) {
+                throw new Error(`La respuesta de '${clave}' no trae un array 'data'`);
+            }
+            
+            return [clave, res.data];
+        })
+    );
+
+    dataCrudo = Object.fromEntries(dataCrudo);
+
+    // 2. Armar el objeto final que va en precios.json
+    const precios = armarPrecios(dataCrudo, new Date().toISOString());
+
+
+    // 3. Crear/reescribir el archivo "precios.json"
+    // Nota - "Escritura atómica": 
+    //    - escribir en archivo temporal, después renombrar.
+    //    - writeFile NO es atómico: si el proceso muere a mitad, el archivo queda a medias.
+    //    - rename SÍ es atómico en el mismo filesystem: el archivo final siempre
+    //      es "el viejo completo" o "el nuevo completo", nunca intermedio.
+    //    - Si algo falla antes del rename, precios.json queda intacto (datos del día anterior).
+    const tmpPath = path.join(config.paths.dataDir, 'precios.tmp.json');
+    const jsonStr = JSON.stringify(precios, null, 2);
+
+    await writeFile(tmpPath, jsonStr, 'utf8');
+    await rename(tmpPath, config.paths.preciosPath);
 }
+
+// --------------------------------------------------------------------
 
 
 try {
-
-    // Bucle para pedir y guardar los JSON de cada URL en config.urls
-    for(const clave in config.urls){
-        // Obtiene la URL
-        const url = config.urls[clave];
-        console.log(`Obteniendo JSON desde: ${url}`);
-        // Guarda el JSON en una archivo 'muestra_clave.json' en la carpeta data/
-        const json = await obtenerJSON(url);
-        await guardarJSON(json, `muestra_${clave}.json`);
-    }
-
+    await recolectarPrecios();
+    console.log('precios.json actualizado correctamente.');
 } catch (error) {
-    // Si el error es HTTP (viene de obtenerJSON o alguna petición interna)
     if (error.status) {
-        console.error(`Error HTTP capturado: ${error.message} (Status: ${error.status}, StatusText: ${error.statusText})`);
-    
-    // Si es un error de otro tipo (ya sea al obtener o al guardar)
+        console.error(`Error HTTP: ${error.message} (Status: ${error.status}, ${error.statusText})`);
     } else {
-        console.error(`Error capturado: ${error.message} ${error.cause ? `(Causa: ${error.cause.message})` : ''}`);
+        console.error(`Error en el recolector: ${error.message}${error.cause ? ` (Causa: ${error.cause.message})` : ''}`);
     }
+
+    // process.exitCode -> establece que el proceso debe terminar con código 1 (pero no mata el proceso automáticamente)
+    // echo $? imprime el "exit code" del último comando
+    process.exitCode = 1;
 }
 
 
