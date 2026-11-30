@@ -15,3 +15,14 @@ export function logError(msg) {
     console.error(line);
     appendFileSync(LOG_PATH, line + '\n', 'utf8');
 }
+
+export function describirError(error, contexto = '') {
+    // pref -> define desde donde sale el error ([scheduler] o [recolector] o ...)
+    const pref = contexto ? `[${contexto}] ` : '';
+    // si tiene status, es un error http 
+    if (error.status) {
+        return `${pref}Error HTTP: ${error.message} (Status: ${error.status}, ${error.statusText})`;
+    }
+    // si no tiene status, es otro tipo de error (como un dominio inexistente)
+    return `${pref}Error: ${error.message}${error.cause ? ` (Causa: ${error.cause.message})` : ''}`;
+}

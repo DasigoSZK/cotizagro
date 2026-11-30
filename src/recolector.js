@@ -70,16 +70,9 @@ if(process.argv[1] === fileURLToPath(import.meta.url)){
         await recolectarPrecios();
         log('precios.json actualizado correctamente.');
     } catch (error) {
-        if (error.status) {
-            logError(`Error HTTP: ${error.message} (Status: ${error.status}, ${error.statusText})`);
-        } else {
-            logError(`Error en el recolector: ${error.message}${error.cause ? ` (Causa: ${error.cause.message})` : ''}`);
-        }
-
-        // process.exitCode -> establece que el proceso debe terminar con código 1 (pero no mata el proceso automáticamente)
-        // echo $? imprime el "exit code" del último comando
+        logError(describirError(error, 'recolector'));
         process.exitCode = 1;
-    }    
+    }  
 }
 
 
