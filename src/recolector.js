@@ -2,6 +2,8 @@ import config from './config.js';
 import {writeFile, rename} from 'node:fs/promises';
 import path from 'node:path';
 import {armarPrecios} from './calculos.js';
+import {fileURLToPath} from 'node:url';
+import {log, logError} from './logger.js';
 
 // Función para obtener un JSON desde una URL
 export async function obtenerJSON(url) {
@@ -23,7 +25,7 @@ export async function obtenerJSON(url) {
 
 
 // Función para pedir datos a los endpoints y escribir "precios.json"
-async function recolectarPrecios(){
+export async function recolectarPrecios(){
 
     // 1. Pedir datos a los 4 endpoints y guardar los "data" en un objeto
     let dataCrudo = await Promise.all(
@@ -63,20 +65,23 @@ async function recolectarPrecios(){
 // --------------------------------------------------------------------
 
 
-try {
-    await recolectarPrecios();
-    console.log('precios.json actualizado correctamente.');
-} catch (error) {
-    if (error.status) {
-        console.error(`Error HTTP: ${error.message} (Status: ${error.status}, ${error.statusText})`);
-    } else {
-        console.error(`Error en el recolector: ${error.message}${error.cause ? ` (Causa: ${error.cause.message})` : ''}`);
-    }
+if(process.argv[1] === fileURLToPath(import.meta.url)){
+    try {
+        await recolectarPrecios();
+        log('precios.json actualizado correctamente.');
+    } catch (error) {
+        if (error.status) {
+            logError(`Error HTTP: ${error.message} (Status: ${error.status}, ${error.statusText})`);
+        } else {
+            logError(`Error en el recolector: ${error.message}${error.cause ? ` (Causa: ${error.cause.message})` : ''}`);
+        }
 
-    // process.exitCode -> establece que el proceso debe terminar con código 1 (pero no mata el proceso automáticamente)
-    // echo $? imprime el "exit code" del último comando
-    process.exitCode = 1;
+        // process.exitCode -> establece que el proceso debe terminar con código 1 (pero no mata el proceso automáticamente)
+        // echo $? imprime el "exit code" del último comando
+        process.exitCode = 1;
+    }    
 }
+
 
 
 
