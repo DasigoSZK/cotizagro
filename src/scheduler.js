@@ -13,16 +13,16 @@ log('(Ctrl+C para salir. Si el proceso no está corriendo, la tarea se pierde.)'
 // Todos los días a las 09:00. 
 // Sintaxis de cron: "min hora día-mes mes día-semana"
 // cambiar a '* * * * *' para que se ejecute cada 60 segundos (pruebas)
-cron.schedule('* * * * *', async () => {
+cron.schedule('0 9 * * *', async () => {
     log('▶ Ejecutando recolección programada...');
     try {
         await recolectarPrecios();
         log('✅ Recolección completada.');
     } catch (error) {
         if (error.status) {
-            logError(`Error HTTP: ${error.message} (Status: ${error.status}, ${error.statusText})`);
+            logError(`❌ [scheduler] Error HTTP: ${error.message} (Status: ${error.status}, ${error.statusText})`);
         } else {
-            logError(`Error en el recolector: ${error.message}${error.cause ? ` (Causa: ${error.cause.message})` : ''}`);
+            logError(`❌ [scheduler] Recolección falló: ${error.message}${error.cause ? ` (Causa: ${error.cause.message})` : ''}`);
         }
     }
 });
