@@ -5,7 +5,7 @@
 
 import cron from 'node-cron';
 import { recolectarPrecios } from './recolector.js';
-import {log, logError} from './logger.js';
+import {log, logError, describirError} from './logger.js';
 
 log('Scheduler iniciado. Esperando tareas programadas...');
 log('(Ctrl+C para salir. Si el proceso no está corriendo, la tarea se pierde.)');
@@ -13,7 +13,7 @@ log('(Ctrl+C para salir. Si el proceso no está corriendo, la tarea se pierde.)'
 // Todos los días a las 09:00 hora argentina.
 // Sintaxis cron: "min hora día-mes mes día-semana"
 // (para probar rápido, usar '* * * * *' y volver antes de commitear)
-cron.schedule('0 9 * * *', async () => {
+cron.schedule('* * * * *', async () => {
 
     log('▶ Ejecutando recolección programada...');
 
@@ -23,5 +23,5 @@ cron.schedule('0 9 * * *', async () => {
     } catch (error) {
         logError(describirError(error, 'scheduler'));
     }
-    
+
 }, { timezone: 'America/Argentina/Buenos_Aires' });

@@ -4,9 +4,5 @@ node_modules/
 .env
 # Datos generados por el recolector
 data/*.json
-# Archivo temporal de "precios.json" (si falla durante la escritura, el archivo no valido no debe subirse)
-data/precios.tmp.json
-# "precios.json" no se trackea (evita que git status aparezca como "modified" cada vez que se ejecuta el recolector)
-data/precios.json
 # ignora todos los archivos del logger
 data/*.log

@@ -1,3 +1,7 @@
+// Nota: usamos appendFileSync por simplicidad. Bloquea el event loop,
+// pero acá son pocas escrituras por día. Si el servidor empieza a loguear
+// por request, migrar a appendFile (async) o a un logger dedicado.
+
 import { appendFileSync } from 'node:fs';
 import path from 'node:path';
 import config from './config.js';

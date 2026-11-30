@@ -3,7 +3,7 @@ import {writeFile, rename} from 'node:fs/promises';
 import path from 'node:path';
 import {armarPrecios} from './calculos.js';
 import {fileURLToPath} from 'node:url';
-import {log, logError} from './logger.js';
+import {log, logError, describirError} from './logger.js';
 
 // Función para obtener un JSON desde una URL
 export async function obtenerJSON(url) {
