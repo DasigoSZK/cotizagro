@@ -14,7 +14,7 @@ log('(Ctrl+C para salir. Si el proceso no está corriendo, la tarea se pierde.)'
 
 // Todos los días a las 09:00 hora argentina.
 // Sintaxis cron: "min hora día-mes mes día-semana"
-// (para probar rápido, usar '* * * * *' y volver antes de commitear)
+// para probar rápido, ejecutar 'CRON="* * * * *" npm run scheduler'
 cron.schedule(CRON, async () => {
 
     log('▶ Ejecutando recolección programada...');
