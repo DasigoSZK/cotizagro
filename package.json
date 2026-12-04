@@ -11,9 +11,11 @@
     "recolector": "node ./src/recolector.js",
     "servidor": "node ./src/servidor.js",
     "cliente": "node ./src/cliente.js",
-    "test": "node --test"
+    "test": "node --test",
+    "dev": "node --watch src/servidor.js"
   },
   "dependencies": {
+    "chalk": "^6.0.1",
     "node-cron": "^4.6.0"
   }
 }

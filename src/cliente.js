@@ -1,6 +1,7 @@
 import {createInterface} from 'node:readline/promises';
 import {stdin, stdout} from 'node:process';
 import { armarTabla } from './formato.js';
+import chalk from 'chalk';
 
 // Variables y constantes
 const PORT = process.env.PORT ?? 3000;
@@ -14,12 +15,12 @@ const rl = createInterface({input: stdin, output: stdout});
 
 // Funciones
 function mostrarMenu(){
-    console.log('COTIZAGRO — Precios de hacienda')
+    console.log(chalk.cyan.bold('COTIZAGRO — Precios de hacienda'))
     console.log('  1) Invernada – Machos')
     console.log('  2) Invernada – Hembras')
     console.log('  3) Invernada – Vientres')
     console.log('  4) Faena')
-    console.log('  0) Salir')
+    console.log(chalk.dim('  0) Salir'))
 }
 
 async function obtenerPrecios(){
@@ -66,20 +67,28 @@ async function main(){
 
         // no existe en OPCIONES -> volver al menu
         if( !Object.hasOwn(OPCIONES, opcion) ){
-            console.log(`La opción escogida ('${opcion}') es inválida, intente de nuevo.\n`);
+            console.clear();
+            console.log(chalk.red(`La opción escogida (${opcion}) es inválida, intente de nuevo.\n`));
             continue;
         } 
 
         // existe -> muestra datos
         const seleccionada = OPCIONES[opcion];
         try {
+            // Pide los datos al servidor
             const precios = await obtenerPrecios();
             const grupo = seleccionada.grupo(precios);
-            console.log(armarTabla(seleccionada.titulo, grupo, precios.actualizado));
+            // Arma la tabla
+            const tabla = armarTabla(seleccionada.titulo, grupo, precios.actualizado);
+            const lineas = tabla.split('\n');
+            console.log(chalk.cyan.bold(lineas[0]));                          // título
+            console.log(chalk.dim('─'.repeat(lineas[0].length)));             // separador
+            console.log(chalk.bold(lineas[1]));                               // headers en bold
+            console.log(lineas.slice(2).join('\n'));                          // cuerpo
             await rl.question('\nPresioná Enter para volver al menú...');
-            console.log();
+            console.clear();
         } catch (error) {
-            console.error('❌', error.message);
+            console.error(chalk.red('❌'), error.message);
         }
     }
 }
