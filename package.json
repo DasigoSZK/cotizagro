@@ -5,7 +5,9 @@
   "license": "MIT",
   "author": "Dasigo Szkamarda",
   "type": "module",
-  "main": "app.js",
+  "engines": {
+    "node": ">=20.11.0"
+  },
   "scripts": {
     "scheduler": "node ./src/scheduler.js",
     "recolector": "node ./src/recolector.js",

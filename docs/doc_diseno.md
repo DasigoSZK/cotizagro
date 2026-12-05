@@ -1,7 +1,7 @@
 # Documento de diseño — Cotizagro
 
-> Fecha: 10/11/2026
-> Versión: 0.2
+> Fecha: 05/12/2026
+> Versión: 1.0
 
 ---
 
@@ -19,13 +19,17 @@ Un recolector obtiene los precios de la fuente una vez por día y los guarda en 
 Practicar los temas del curso de fundamentos de Node.js de jonmircha y los conceptos básicos del backend:
 
 - Iniciar un proyecto con Node: `npm init`, `package.json`, dependencias de producción y de desarrollo, scripts personalizados.
-- Uso de npm.
-- Módulos nativos de Node: `fs/promises`, `path`, `readline`, `http`.
-- Dependencias sencillas de terceros, como `chalk`.
-- Objetos globales de Node: `globalThis`, `process`.
+- Uso de npm: `install`, `install -D`, `package-lock.json`, versionado semántico.
+- Módulos nativos de Node: `fs/promises`, `path`, `readline/promises`, `http`.
+- Dependencias sencillas de terceros: `chalk` (colores), `node-cron` (scheduler).
+- Objetos globales de Node: `globalThis`, `process`, `process.env`, `process.argv`.
 - Solicitudes HTTP con `fetch` y `async/await`.
 - Un servidor con el módulo nativo `http`, sin frameworks.
 - Separar responsabilidades: obtener datos, guardarlos, entregarlos y mostrarlos.
+- Test runner nativo: `node --test` con `node:test` y `node:assert/strict`.
+- Escritura atómica de archivos con `fs.rename`.
+- JSDoc para documentar funciones.
+- `Promise.all` vs `Promise.allSettled`.
 
 ## 3. Alcance
 
@@ -34,6 +38,7 @@ Practicar los temas del curso de fundamentos de Node.js de jonmircha y los conce
 - Obtiene los precios de la fuente una vez por día y los guarda procesados.
 - Muestra, para cada categoría simplificada: precio actual, promedio, mínimo y máximo.
 - Muestra la unidad de cada grupo ($/kg o $/cabeza) y la fecha de actualización de los datos.
+- Puede programarse con `node-cron` para correr diariamente.
 
 **No hace (por ahora):**
 
@@ -170,29 +175,33 @@ Ejemplo (valores calculados con datos reales del 09/11/2026; se muestran algunas
 
 ```
 [deCampoaCampo: 4 endpoints]
-            │  1 vez por día
+            │  1 vez por día (scheduler)
             ▼
-     [Recolector] ── calcula y guarda ──► [precios.json]
+     [Scheduler node-cron] ── dispara ──► [Recolector] ── calcula y guarda ──► [precios.json]
                                               │ lee
                                               ▼
                                          [Servidor http] ◄── pide datos ── [Cliente de consola]
                                               └──────── responde JSON ──────►
 ```
 
-- **Recolector:** pide los 4 endpoints, aplica las reglas de la sección 5 y escribe `precios.json`.
+- **Scheduler:** dispara el recolector una vez por día. Usa `node-cron`, configurable con `process.env.CRON` (default `'0 9 * * *'`, timezone `America/Argentina/Buenos_Aires`). Requiere un proceso vivo.
+- **Recolector:** pide los 4 endpoints con `Promise.all` ("todo o nada"), aplica las reglas de la sección 5, escribe `precios.json` de forma atómica (`writeFile` a `.tmp` + `rename`).
 - **precios.json:** guarda la última consulta procesada. Funciona como una base de datos mínima.
-- **Servidor:** lee `precios.json` y lo entrega en JSON cuando un cliente lo pide. No da formato ni muestra nada.
-- **Cliente de consola:** muestra un menú, pide los datos al servidor y los presenta legibles (formato de miles, unidad, fecha de actualización).
+- **Servidor:** lee `precios.json` en cada request y lo entrega en JSON. No da formato ni muestra nada. Usa `http` nativo, puerto configurable con `process.env.PORT` (default 3000).
+- **Cliente de consola:** menú con `readline/promises`, pide los datos al servidor con `fetch`, los presenta legibles (tabla formateada, `Intl.NumberFormat` con locale es-AR, colores con `chalk`).
+- **Logger:** helper compartido por recolector y scheduler. Escribe en stdout/stderr con timestamp ISO: `log`, `logError`, `describirError`.
+- **formato.js:** funciones puras de presentación (`formatearPrecio`, `formatearFecha`, `armarTabla`), con tests.
 
 ## 8. Riesgos
 
 | Qué puede salir mal | Qué hace el programa |
 |---|---|
-| La fuente no responde (sin internet o caída) | El recolector registra el error y **no toca** `precios.json`. El servidor sigue entregando los últimos datos y el cliente muestra su fecha. |
-| La fuente cambia la estructura del JSON | El recolector valida los campos esperados; si faltan, registra el error y no sobrescribe los datos anteriores. |
-| Una subcategoría o semana sin ventas (cantidad 0) | Se excluye esa semana del cálculo (sección 5.2) para evitar dividir por cero. |
-| Todavía no existe `precios.json` | El servidor responde que aún no hay datos y el cliente lo informa. |
-| El servidor no está encendido | El cliente informa que no pudo conectarse. |
+| La fuente no responde (sin internet o caída) | El recolector usa `Promise.all`: si un endpoint falla, no se escribe nada. `precios.json` conserva los datos anteriores. El servidor sigue entregando los últimos datos y el cliente muestra su fecha. |
+| La fuente cambia la estructura del JSON | `armarGrupo` valida que estén todas las subcategorías; si falta una, lanza un error con el nombre faltante. El recolector valida que `res.data` sea un array antes de procesarlo. |
+| El proceso muere a mitad de escritura | Escritura atómica: `writeFile` a `precios.tmp.json` + `rename`. `precios.json` siempre está completo (viejo o nuevo). |
+| Una subcategoría o semana sin ventas (cantidad 0) | Se excluye esa semana del cálculo (sección 5.2). Si la semana 1 no tiene ventas, `actual` es `null`. El cliente muestra "sin ventas". |
+| Todavía no existe `precios.json` | El servidor responde 503 con `{ error: "Datos no disponibles..." }`. El cliente lo informa. |
+| El servidor no está encendido | El cliente captura `ECONNREFUSED` y muestra "No se pudo conectar al servidor". |
 | El usuario elige una opción inválida | El cliente vuelve a mostrar el menú. |
 | Términos de uso de la fuente | Uso personal y educativo. Para uso comercial futuro: pedir permiso o buscar una fuente oficial. |
 
@@ -200,6 +209,7 @@ Ejemplo (valores calculados con datos reales del 09/11/2026; se muestran algunas
 
 - Al promediar "Vacas preñadas" se pierde la diferencia entre vaca nueva y CUT. ¿Conviene mostrar el rango entre subcategorías, o una tabla edad × situación?
 - ¿"Vacas de invernada" está bien como categoría aparte? Verificar el significado como productor.
+- **Acoplamiento:** `cliente.js` depende del formato interno de `armarTabla` (línea 0 = título, línea 1 = headers). Si `armarTabla` cambia su estructura, los colores se rompen sin que ningún test lo detecte. Alternativa: que `armarTabla` devuelva `{ titulo, cabecera, filas }` y el cliente decida cómo pintar cada parte.
 
 ## 10. Ideas futuras
 
@@ -213,16 +223,22 @@ Ejemplo (valores calculados con datos reales del 09/11/2026; se muestran algunas
 - CRUD sencillo de la hacienda del productor.
 - Pasar el servidor a Express.
 - Reemplazar el JSON por una base de datos real.
+- Separar `armarTabla` en `{ titulo, cabecera, filas }` para evitar el acoplamiento del cliente.
 
 ---
 
-## Cambios respecto a v0.1
+## Cambios respecto a v0.2
 
-1. **Una sola fórmula para todas las categorías.** El promedio ponderado de un grupo con una sola subcategoría es igual a su precio, así que "simple" y "ponderado" eran el mismo cálculo. Se eliminaron `tipo_calculo` y los sufijos `_simple` / `_ponderado`.
-2. **Nombres de campos fijos** (`actual`, `promedio`, `minimo`, `maximo`) en todos los grupos, para que el cliente recorra los datos sin preguntar de qué tipo es cada fila.
-3. **Se guarda solo la última consulta.** El campo `semana` no servía como clave semanal porque la "semana actual" de la fuente es una ventana móvil que cambia todos los días. Además, la fuente ya trae tres semanas de historia. Se eliminaron `id` y `semana`; `fecha_registro` pasó a ser `actualizado`.
-4. **Vientres con la misma forma de datos que el resto.** Se quitaron tendencia y variación (estaban en "No hace") y se volvió a la agrupación por situación. La tabla por edad pasó a ideas futuras.
-5. **Unidad por grupo** ($/kg o $/cabeza), para que el cliente la muestre.
-6. **Reglas nuevas:** redondeo a pesos enteros y manejo de semanas sin ventas.
-7. **Riesgos ampliados:** si la fuente falla, se conservan los datos anteriores en vez de mostrar solo un error.
-8. **Responsabilidades separadas:** el servidor entrega JSON; el cliente da formato y muestra.
+1. **Scheduler con `node-cron`** en lugar de un disparador del sistema operativo. Configurable con `process.env.CRON` (default `'0 9 * * *'`), timezone `America/Argentina/Buenos_Aires`. Requiere un proceso vivo (si el proceso no está corriendo a la hora programada, la tarea se pierde).
+2. **Logger centralizado** en `src/logger.js`: `log`, `logError`, `describirError`. Timestamp ISO en cada mensaje. Formato de errores unificado entre recolector y scheduler.
+3. **Escritura atómica** de `precios.json`: `writeFile` a `precios.tmp.json` + `rename`. El archivo final nunca queda a medias si el proceso muere a mitad de escritura.
+4. **Recolector "todo o nada"** con `Promise.all`: si falla un endpoint, no se escribe nada. `precios.json` conserva los datos anteriores.
+5. **Validación en `armarGrupo`**: si falta una subcategoría, lanza un error indicando **cuál**. Cumple el riesgo "la fuente cambia la estructura".
+6. **Validación de `data` en el recolector**: si la respuesta del endpoint no trae un array `data`, lanza un error explícito con el nombre del grupo.
+7. **Cliente de consola** con `readline/promises`, tabla formateada (`Intl.NumberFormat` es-AR, `padEnd`/`padStart`), colores con `chalk`. Menú basado en datos (`OPCIONES`) en lugar de `switch` por número. `try/catch` dentro del `while` para volver al menú después de un error.
+8. **`formato.js`** con funciones puras (`formatearPrecio`, `formatearFecha`, `armarTabla`) y tests.
+9. **`process.env.PORT`** en servidor y cliente para configurar el puerto. **`process.env.CRON`** en scheduler.
+10. **JSDoc** en las funciones exportadas de `calculos.js`.
+11. **17 tests** con `node:test` y `node:assert/strict`: 11 de cálculos, 3 de formato, 3 de `armarTabla`.
+12. **Estructura del proyecto** ampliada: `src/logger.js`, `src/scheduler.js`, `src/formato.js`, `test/formato.test.js`.
+13. **Scripts nuevos** en `package.json`: `recolector`, `scheduler`, `servidor`, `cliente`, `test`, `dev` (`node --watch`).
